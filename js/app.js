@@ -59,6 +59,7 @@
         offsets: { Fajr: 30, Dhuhr: 10, Asr: 10, Maghrib: 5, Isha: 10 },
         notify: false,
         theme: 'auto',
+        prayerAlerts: { on: false, lead: 5 },
         adhkar: { on: false, morning: '05:30', evening: '16:45' },
         qiyamAudio: 'https://archive.org/download/brkt-qyam-alyl-alshnqity/brkt-qyam-alyl-alshnqity.mp3',
         qiyamSource: 'https://archive.org/details/brkt-qyam-alyl-alshnqity',
@@ -104,6 +105,7 @@
       base.settings.offsets = Object.assign(defaults().settings.offsets, (d.settings || {}).offsets || {});
       base.settings.goals = Object.assign(defaults().settings.goals, (d.settings || {}).goals || {});
       base.settings.adhkar = Object.assign(defaults().settings.adhkar, (d.settings || {}).adhkar || {});
+      base.settings.prayerAlerts = Object.assign(defaults().settings.prayerAlerts, (d.settings || {}).prayerAlerts || {});
       base.tasbih.after = Object.assign(base.tasbih.after, (d.tasbih || {}).after || {});
       base.tasbih.free = Object.assign(base.tasbih.free, (d.tasbih || {}).free || {});
       base.zakat = Object.assign(base.zakat, d.zakat || {});
@@ -167,6 +169,12 @@
     else if (m > 2) parts.push(m + ' ' + (m <= 10 ? 'دقائق' : 'دقيقة'));
     if (!parts.length) return 'أقل من دقيقة';
     return parts.join(' و');
+  }
+  function minWord(n) {
+    if (n === 1) return 'دقيقة واحدة';
+    if (n === 2) return 'دقيقتين';
+    if (n >= 3 && n <= 10) return n + ' دقائق';
+    return n + ' دقيقة';
   }
   function dayWord(n) {
     if (n === 1) return 'يوم واحد';
@@ -469,6 +477,25 @@
       notify('وقت القيام', 'دخل الثلث الأخير من الليل، قوموا لربكم.');
       if (current === 'qiyam') render();
     }
+    var pa = state.settings.prayerAlerts || {};
+    if (pa.on) {
+      var leadMs = Math.max(1, Number(pa.lead) || 5) * 60000;
+      var tms = now.getTime();
+      todayList(today).forEach(function (pr) {
+        if (!pr.adhan) return;
+        var t = pr.adhan.getTime();
+        var kPre = 'palert-pre:' + today + ':' + pr.key;
+        var kNow = 'palert-now:' + today + ':' + pr.key;
+        if (tms >= t - leadMs && tms < t && !f[kPre]) {
+          f[kPre] = 1; save();
+          notify('قبل أذان ' + AR[pr.key], 'باقي ' + minWord(Math.max(1, Math.ceil((t - tms) / 60000))) + ' على أذان ' + AR[pr.key] + ' (' + hm(pr.adhan) + ').');
+        }
+        if (tms >= t && tms < t + 2 * 60000 && !f[kNow]) {
+          f[kNow] = 1; save();
+          notify('أذان ' + AR[pr.key], 'حان الآن وقت صلاة ' + AR[pr.key] + '.');
+        }
+      });
+    }
     var ar = state.settings.adhkar || {};
     if (ar.on && ar.morning && ar.evening) {
       var nowMin = now.getHours() * 60 + now.getMinutes();
@@ -494,6 +521,22 @@
         f['zakat7:' + today] = 1; save();
         notify('تذكير الزكاة', 'باقي أسبوع على ميعاد زكاة السنة.');
       }
+    }
+  }
+
+  function schedulePrayerTimer() {
+    var pa = state.settings.prayerAlerts || {};
+    if (!pa.on) return;
+    var now = Date.now(), leadMs = Math.max(1, Number(pa.lead) || 5) * 60000;
+    var next = null;
+    todayList(ymd(new Date())).forEach(function (pr) {
+      if (!pr.adhan) return;
+      [pr.adhan.getTime() - leadMs, pr.adhan.getTime()].forEach(function (t) {
+        if (t > now && (!next || t < next)) next = t;
+      });
+    });
+    if (next && next - now < 6 * 3600000) {
+      setTimeout(function () { checkAlerts(); }, next - now + 500);
     }
   }
 
@@ -972,8 +1015,13 @@
       '<div class="section-title">التنبيهات</div>' +
       '<div class="switch"><div><div style="font-weight:700">تنبيه وقت القيام والزكاة</div><div class="tiny muted">بيشتغل والتطبيق مفتوح أو في الخلفية القريبة.</div></div>' +
       '<button class="btn btn-sm ' + (s.notify ? 'btn-primary' : '') + '" onclick="IB.askNotify()">' + (s.notify ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
+      '<div class="switch"><div><div style="font-weight:700">تنبيه الصلوات (قبل الأذان وبعده)</div><div class="tiny muted">إشعار قبل الأذان بدقايق، وإشعار وقت الأذان.</div></div>' +
+      '<button class="btn btn-sm ' + (s.prayerAlerts.on ? 'btn-primary' : '') + '" onclick="IB.togglePrayerAlerts()">' + (s.prayerAlerts.on ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
+      (s.prayerAlerts.on ? '<label class="field mt8"><span>الإشعار الأول قبل الأذان بـ (دقايق)</span>' +
+        '<input type="number" inputmode="numeric" min="1" max="60" value="' + (Number(s.prayerAlerts.lead) || 5) + '" onchange="IB.setLead(this.value)"></label>' : '') +
       '<div class="switch"><div><div style="font-weight:700">تنبيه أذكار الصباح والمساء</div><div class="tiny muted">تحدد المواعيد بنفسك.</div></div>' +
       '<button class="btn btn-sm ' + (s.adhkar.on ? 'btn-primary' : '') + '" onclick="IB.toggleAdhkar()">' + (s.adhkar.on ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
+      '<div class="note-box mt8">التنبيهات دي محلية: بترن والتطبيق مفتوح أو في الخلفية القريبة. التطبيق المقفول مش بيرن على iOS — ده حد النظام، ومفيش ادعاء غير كده.</div>' +
       (s.adhkar.on ? '<div class="grid2 mt8">' +
         '<label class="field"><span>أذكار الصباح</span><input type="time" value="' + esc(s.adhkar.morning) + '" onchange="IB.setAdhkarTime(\'morning\',this.value)"></label>' +
         '<label class="field"><span>أذكار المساء</span><input type="time" value="' + esc(s.adhkar.evening) + '" onchange="IB.setAdhkarTime(\'evening\',this.value)"></label>' +
@@ -1106,6 +1154,20 @@
     setGoal: function (k, v) { state.settings.goals[k] = Math.max(10, Number(v) || 0); save(); render(); },
     askNotify: askNotify,
     setTheme: function (t) { state.settings.theme = t; save(); applyTheme(); render(); },
+    togglePrayerAlerts: function () {
+      state.settings.prayerAlerts.on = !state.settings.prayerAlerts.on;
+      save();
+      if (state.settings.prayerAlerts.on) {
+        if ('Notification' in window && Notification.permission !== 'granted') askNotify();
+        schedulePrayerTimer();
+        checkAlerts();
+      }
+      render();
+    },
+    setLead: function (v) {
+      state.settings.prayerAlerts.lead = Math.min(60, Math.max(1, Number(v) || 5));
+      save(); render(); toast('تم حفظ عدد الدقايق');
+    },
     toggleAdhkar: function () {
       state.settings.adhkar.on = !state.settings.adhkar.on;
       save();
@@ -1190,6 +1252,7 @@
     refreshMonth(nm.getFullYear(), nm.getMonth() + 1);
     checkAlerts();
     scheduleQiyamTimer();
+    schedulePrayerTimer();
     window.addEventListener('hashchange', function () {
       var h = (location.hash || '').replace('#', '');
       if (SCREENS[h] && h !== current) { current = h; render(); window.scrollTo(0, 0); }
