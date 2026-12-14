@@ -940,7 +940,7 @@
       '<label class="btn btn-sm" style="cursor:pointer">استيراد نسخة<input type="file" accept="application/json,.json" style="display:none" onchange="IB.importData(this)"></label>' +
       '<button class="btn btn-sm btn-danger" onclick="IB.resetAll()">مسح كل البيانات</button>' +
       '</div></div>' +
-      '<div class="note-box">عبادتي · نسخة 1.0 — تطبيق ويب بيشتغل أوفلاين. المواقيت من Aladhan ومحفوظة للشهر، وفي حساب تقديري على الجهاز لو النت قطع.</div>';
+      '<div class="note-box">عبادتي · نسخة 1.1 — تطبيق ويب بيشتغل أوفلاين. المواقيت من Aladhan ومحفوظة للشهر، وفي حساب تقديري على الجهاز لو النت قطع.</div>';
   };
 
   /* ---------- أفعال الواجهة ---------- */
@@ -1125,8 +1125,19 @@
     });
     setInterval(tick, 20000);
     if ('serviceWorker' in navigator) {
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) return;
+        try {
+          if (sessionStorage.getItem('ib-sw-reloaded')) return;
+          sessionStorage.setItem('ib-sw-reloaded', '1');
+        } catch (e) { }
+        location.reload();
+      });
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () { });
+        navigator.serviceWorker.register('sw.js').then(function (reg) {
+          if (reg && reg.update) reg.update().catch(function () { });
+        }).catch(function () { });
       });
     }
   }
