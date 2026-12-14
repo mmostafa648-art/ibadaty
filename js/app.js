@@ -131,7 +131,20 @@
     for (var i = 0; i < CITIES.length; i++) if (CITIES[i].id === state.settings.cityId) return CITIES[i];
     return CITIES[0];
   }
-  function hm(date) { return pad(date.getHours()) + ':' + pad(date.getMinutes()); }
+  function hm12(h, m) {
+    var suffix = h < 12 ? 'ص' : 'م';
+    var hh = h % 12;
+    if (hh === 0) hh = 12;
+    return hh + ':' + pad(m) + ' ' + suffix;
+  }
+  function fmt12(str) {
+    if (!str) return '—';
+    var p = String(str).split(':');
+    var h = Number(p[0]), m = Number(p[1]);
+    if (isNaN(h) || isNaN(m)) return String(str);
+    return hm12(h, m);
+  }
+  function hm(date) { return hm12(date.getHours(), date.getMinutes()); }
   function atTime(dateStr, hhmm) {
     var p = String(hhmm).split(':');
     var d = fromYmd(dateStr);
@@ -481,7 +494,7 @@
       rows += '<div class="prayer ' + cls + '">' +
         '<div class="name"><span class="dot"></span>' + AR[k] + '</div>' +
         '<div class="times"><div style="text-align:center">' +
-        '<div class="adhan">' + (d[k] || '—') + '</div>' +
+        '<div class="adhan">' + fmt12(d[k]) + '</div>' +
         '<div class="iqama">إقامة ' + (iq ? hm(iq) : '—') + '</div>' +
         '</div></div></div>';
     });
@@ -499,7 +512,7 @@
       '<div class="center small muted">أذان ' + (n.p.adhan ? hm(n.p.adhan) : '—') + ' · إقامة ' + (n.p.iqama ? hm(n.p.iqama) : '—') + '</div>' +
       '</div>' +
       '<div class="card tight">' + rows +
-      '<div class="sunrise">الشروق ' + (d.Sunrise || '—') + '</div>' +
+      '<div class="sunrise">الشروق ' + fmt12(d.Sunrise) + '</div>' +
       '</div>' +
       '<div class="row between" style="margin-top:4px">' +
       '<div class="note-box" style="flex:1">' + (src === 'api'
