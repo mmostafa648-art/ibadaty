@@ -13,21 +13,25 @@
   --shadow:0 6px 20px rgba(18,40,32,.07);
   --radius:18px;
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#0f1512;
-    --card:#17211c;
-    --ink:#eef3ef;
-    --muted:#9fb2a8;
-    --line:#25332c;
-    --green:#3ea884;
-    --green-2:#0b4433;
-    --green-soft:#17281f;
-    --gold:#d6b273;
-    --gold-soft:#2a2317;
-    --shadow:0 6px 20px rgba(0,0,0,.35);
-  }
+html[data-theme="dark"]{
+  --bg:#0f1512;
+  --card:#17211c;
+  --ink:#eef3ef;
+  --muted:#9fb2a8;
+  --line:#25332c;
+  --green:#3ea884;
+  --green-2:#0b4433;
+  --green-soft:#17281f;
+  --gold:#d6b273;
+  --gold-soft:#2a2317;
+  --shadow:0 6px 20px rgba(0,0,0,.35);
 }
+html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+html[data-theme="dark"] .topbar{background:linear-gradient(160deg,#124a39 0%,#0a2b22 100%)}
+html[data-theme="dark"] .tapbtn{background:radial-gradient(circle at 35% 25%,#1d6f56,#0a2f24)}
+html[data-theme="dark"] .qiyam-hero{background:linear-gradient(150deg,#124a39,#0a2b22)}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#111a16;color:var(--ink)}
+html[data-theme="dark"] .toast{background:#eef3ef;color:#0f1512}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
@@ -274,3 +278,7 @@ details.ref p{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.8}
 .qiyam-hero{background:linear-gradient(150deg,var(--green),var(--green-2));color:#f4f1e6;border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
 .qiyam-hero .big{font-size:26px;font-weight:800}
 .qiyam-hero .muted{color:rgba(255,255,255,.8)}
+
+.theme-seg{display:flex;gap:6px;background:var(--bg);border:1px solid var(--line);padding:4px;border-radius:14px}
+.theme-seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:9px 8px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;touch-action:manipulation}
+.theme-seg button.active{background:var(--card);color:var(--green);box-shadow:var(--shadow)}

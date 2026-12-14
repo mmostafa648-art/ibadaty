@@ -58,6 +58,8 @@
         method: 5,
         offsets: { Fajr: 30, Dhuhr: 10, Asr: 10, Maghrib: 5, Isha: 10 },
         notify: false,
+        theme: 'auto',
+        adhkar: { on: false, morning: '05:30', evening: '16:45' },
         qiyamAudio: 'https://archive.org/download/brkt-qyam-alyl-alshnqity/brkt-qyam-alyl-alshnqity.mp3',
         qiyamSource: 'https://archive.org/details/brkt-qyam-alyl-alshnqity',
         qiyamSourceName: 'archive.org',
@@ -101,6 +103,7 @@
       base.settings = Object.assign(base.settings, d.settings || {});
       base.settings.offsets = Object.assign(defaults().settings.offsets, (d.settings || {}).offsets || {});
       base.settings.goals = Object.assign(defaults().settings.goals, (d.settings || {}).goals || {});
+      base.settings.adhkar = Object.assign(defaults().settings.adhkar, (d.settings || {}).adhkar || {});
       base.tasbih.after = Object.assign(base.tasbih.after, (d.tasbih || {}).after || {});
       base.tasbih.free = Object.assign(base.tasbih.free, (d.tasbih || {}).free || {});
       base.zakat = Object.assign(base.zakat, d.zakat || {});
@@ -196,6 +199,22 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
   }
+  function applyTheme() {
+    var pref = state.settings.theme || 'auto';
+    var dark = pref === 'dark' || (pref === 'auto' && window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0f1512' : '#0f5c46');
+  }
+  if (window.matchMedia) {
+    try {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        if ((state.settings.theme || 'auto') === 'auto') applyTheme();
+      });
+    } catch (e) { }
+  }
+
   function buzz(pattern) {
     if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) { } }
   }
@@ -449,6 +468,21 @@
       f['qiyam:' + today] = 1; save();
       notify('وقت القيام', 'دخل الثلث الأخير من الليل، قوموا لربكم.');
       if (current === 'qiyam') render();
+    }
+    var ar = state.settings.adhkar || {};
+    if (ar.on && ar.morning && ar.evening) {
+      var nowMin = now.getHours() * 60 + now.getMinutes();
+      var mt = atTime(today, ar.morning), et = atTime(today, ar.evening);
+      var mM = mt.getHours() * 60 + mt.getMinutes();
+      var eM = et.getHours() * 60 + et.getMinutes();
+      if (nowMin >= mM && nowMin < mM + 180 && !f['adhkar-am:' + today]) {
+        f['adhkar-am:' + today] = 1; save();
+        notify('أذكار الصباح', 'وقت أذكار الصباح. افتح «عبادتي» واقرأها في 5 دقايق.');
+      }
+      if (nowMin >= eM && nowMin < eM + 180 && !f['adhkar-pm:' + today]) {
+        f['adhkar-pm:' + today] = 1; save();
+        notify('أذكار المساء', 'وقت أذكار المساء. افتح «عبادتي» واقرأها في 5 دقايق.');
+      }
     }
     var z = state.zakat.nextDue;
     if (z) {
@@ -928,9 +962,22 @@
       }).join('') + '</div>' +
       '</div>' +
       '<div class="card">' +
-      '<div class="section-title" style="margin-top:0">التنبيهات</div>' +
+      '<div class="section-title" style="margin-top:0">الشكل</div>' +
+      '<div class="theme-seg">' +
+      [['auto', 'زي التليفون'], ['light', 'فاتح'], ['dark', 'غامق']].map(function (t) {
+        return '<button class="' + ((s.theme || 'auto') === t[0] ? 'active' : '') + '" onclick="IB.setTheme(\'' + t[0] + '\')">' + t[1] + '</button>';
+      }).join('') +
+      '</div>' +
+      '<div class="hr"></div>' +
+      '<div class="section-title">التنبيهات</div>' +
       '<div class="switch"><div><div style="font-weight:700">تنبيه وقت القيام والزكاة</div><div class="tiny muted">بيشتغل والتطبيق مفتوح أو في الخلفية القريبة.</div></div>' +
       '<button class="btn btn-sm ' + (s.notify ? 'btn-primary' : '') + '" onclick="IB.askNotify()">' + (s.notify ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
+      '<div class="switch"><div><div style="font-weight:700">تنبيه أذكار الصباح والمساء</div><div class="tiny muted">تحدد المواعيد بنفسك.</div></div>' +
+      '<button class="btn btn-sm ' + (s.adhkar.on ? 'btn-primary' : '') + '" onclick="IB.toggleAdhkar()">' + (s.adhkar.on ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
+      (s.adhkar.on ? '<div class="grid2 mt8">' +
+        '<label class="field"><span>أذكار الصباح</span><input type="time" value="' + esc(s.adhkar.morning) + '" onchange="IB.setAdhkarTime(\'morning\',this.value)"></label>' +
+        '<label class="field"><span>أذكار المساء</span><input type="time" value="' + esc(s.adhkar.evening) + '" onchange="IB.setAdhkarTime(\'evening\',this.value)"></label>' +
+        '</div>' : '') +
       '</div>' +
       '<div class="card">' +
       '<div class="section-title" style="margin-top:0">الصوت (من مصدر خارجي)</div>' +
@@ -1058,6 +1105,18 @@
     set: function (k, v) { state.settings[k] = v; save(); render(); },
     setGoal: function (k, v) { state.settings.goals[k] = Math.max(10, Number(v) || 0); save(); render(); },
     askNotify: askNotify,
+    setTheme: function (t) { state.settings.theme = t; save(); applyTheme(); render(); },
+    toggleAdhkar: function () {
+      state.settings.adhkar.on = !state.settings.adhkar.on;
+      save();
+      if (state.settings.adhkar.on && 'Notification' in window && Notification.permission !== 'granted') askNotify();
+      render();
+    },
+    setAdhkarTime: function (which, v) {
+      if (!v) return;
+      state.settings.adhkar[which] = v;
+      save(); render(); toast('تم حفظ الميعاد');
+    },
     exportData: function () {
       var blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
       var a = document.createElement('a');
@@ -1120,15 +1179,11 @@
   render = function () { origRender(); afterRender(); };
 
   function init() {
-    var h = (location.hash || '').replace('#', '');
+    applyTheme();
     var now = new Date();
-    var q = currentQiyam();
-    if (!h && now >= q.start && now < q.end) {
-      current = 'qiyam';
-      history.replaceState(null, '', '#qiyam');
-    } else {
-      current = SCREENS[h] ? h : 'times';
-    }
+    var h = (location.hash || '').replace('#', '');
+    current = SCREENS[h] ? h : 'times';
+    if (!SCREENS[h]) history.replaceState(null, '', '#times');
     render();
     refreshMonth(now.getFullYear(), now.getMonth() + 1);
     var nm = new Date(now.getFullYear(), now.getMonth() + 1, 1);
