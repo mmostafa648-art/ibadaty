@@ -138,8 +138,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0
 .prayer.next .name{color:var(--green)}
 .sunrise{font-size:13px;color:var(--muted);padding:8px 6px 2px}
 
-.countdown{display:flex;align-items:baseline;gap:8px;justify-content:center;padding:6px 0 2px}
-.countdown .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.countdown{display:flex;align-items:baseline;gap:8px;justify-content:center;padding:6px 0 2px;flex-wrap:wrap}
+.countdown .big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
 .countdown .lbl{color:var(--muted);font-size:13px}
 
 /* ===== progress ===== */

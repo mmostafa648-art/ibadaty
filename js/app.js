@@ -153,9 +153,29 @@
   }
   function minutesBetween(a, b) { return Math.round((b - a) / 60000); }
   function durText(ms) {
-    var m = Math.max(0, Math.floor(ms / 60000));
-    var h = Math.floor(m / 60); m = m % 60;
-    return (h > 0 ? h + ' س ' : '') + m + ' د';
+    var total = Math.max(0, Math.round(ms / 60000));
+    var h = Math.floor(total / 60), m = total % 60;
+    var parts = [];
+    if (h === 1) parts.push('ساعة');
+    else if (h === 2) parts.push('ساعتين');
+    else if (h > 2) parts.push(h + ' ' + (h <= 10 ? 'ساعات' : 'ساعة'));
+    if (m === 1) parts.push('دقيقة');
+    else if (m === 2) parts.push('دقيقتين');
+    else if (m > 2) parts.push(m + ' ' + (m <= 10 ? 'دقائق' : 'دقيقة'));
+    if (!parts.length) return 'أقل من دقيقة';
+    return parts.join(' و');
+  }
+  function dayWord(n) {
+    if (n === 1) return 'يوم واحد';
+    if (n === 2) return 'يومين';
+    if (n >= 3 && n <= 10) return n + ' أيام';
+    return n + ' يوم';
+  }
+  function shortDur(ms) {
+    var total = Math.max(0, Math.round(ms / 60000));
+    var h = Math.floor(total / 60), m = total % 60;
+    if (h > 0) return h + ' س ' + m + ' د';
+    return m + ' د';
   }
   function money(n) {
     var v = Number(n) || 0;
@@ -410,9 +430,7 @@
     if (!n.p.adhan) { chip.textContent = '…'; return; }
     var diff = n.p.adhan - new Date();
     if (diff < 0) diff = 0;
-    var h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000);
-    chip.innerHTML = AR[n.p.key] + ' <b>' + hm(n.p.adhan) + '</b> · ' +
-      (h > 0 ? h + 'س ' : '') + m + 'د';
+    chip.innerHTML = AR[n.p.key] + ' <b>' + hm(n.p.adhan) + '</b> · باقي ' + shortDur(diff);
   }
 
   /* ---------- التنبيهات ---------- */
@@ -499,7 +517,6 @@
         '</div></div></div>';
     });
     var cd = n.p.adhan ? n.p.adhan - now : 0;
-    var hh = Math.floor(cd / 3600000), mm = Math.floor((cd % 3600000) / 60000);
     return '' +
       '<div class="card">' +
       '<div class="row between">' +
@@ -507,9 +524,8 @@
       '<div style="font-weight:800;font-size:15px">' + esc(d.hijri || city().name) + '</div></div>' +
       '<div class="badge ' + (src === 'api' ? '' : 'gold') + '">' + (src === 'api' ? 'من Aladhan' : 'حساب تقديري') + '</div>' +
       '</div>' +
-      '<div class="countdown"><span class="big" id="cd">' + (hh > 0 ? hh + ':' : '') + pad(mm) + '</span>' +
-      '<span class="lbl">دقيقة · باقي على ' + AR[n.p.key] + '</span></div>' +
-      '<div class="center small muted">أذان ' + (n.p.adhan ? hm(n.p.adhan) : '—') + ' · إقامة ' + (n.p.iqama ? hm(n.p.iqama) : '—') + '</div>' +
+      '<div class="countdown"><span class="lbl">باقي</span><span class="big" id="cd">' + durText(cd) + '</span></div>' +
+      '<div class="center small muted">على ' + AR[n.p.key] + ' · أذان ' + (n.p.adhan ? hm(n.p.adhan) : '—') + ' · إقامة ' + (n.p.iqama ? hm(n.p.iqama) : '—') + '</div>' +
       '</div>' +
       '<div class="card tight">' + rows +
       '<div class="sunrise">الشروق ' + fmt12(d.Sunrise) + '</div>' +
@@ -551,7 +567,7 @@
         : '<button class="cnt ' + (full ? 'done' : '') + '" onclick="IB.adhTap(' + it.n + ')">' + (full ? '✓ تم' : 'تم') + '</button>';
       return '<div class="dhikr">' +
         '<div class="body">' + esc(it.text) + '</div>' +
-        (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') +
+        (it.note ? '<div class="note">' + (sec === 'evening' ? '' : 'وفي المساء: ') + esc(it.note.replace(/^وإذا أمسى قال:|^وإذا أمسي قال ذلك أيضا:/, '').trim()) + '</div>' : '') +
         '<div class="foot">' + btn +
         (it.ref ? '<details class="ref"><summary>التخريج</summary><p>' + esc(it.ref) + '</p></details>' : '<span class="tiny muted">حصن المسلم</span>') +
         '</div></div>';
@@ -861,7 +877,7 @@
     };
     return '' +
       (days !== null && days <= 30 ? '<div class="card" style="background:var(--gold-soft);border-color:var(--gold)">' +
-        (days <= 0 ? 'ميعاد الزكاة وصل — احسبها وأخرجها.' : 'باقي ' + days + ' يوم على ميعاد الزكاة السنوي.') + '</div>' : '') +
+        (days <= 0 ? 'ميعاد الزكاة وصل — احسبها وأخرجها.' : 'باقي ' + dayWord(days) + ' على ميعاد الزكاة السنوي.') + '</div>' : '') +
       '<div class="card">' +
       '<div class="section-title" style="margin-top:0">فلوسك</div>' +
       f('cash', 'نقد وأرصدة بنكية') +
@@ -885,7 +901,7 @@
       '<div class="card">' +
       '<div class="section-title" style="margin-top:0">تذكير الزكاة السنوي</div>' +
       '<label class="field"><span>ميعاد إخراج الزكاة</span><input type="date" value="' + esc(z.nextDue || '') + '" onchange="IB.zk(\'nextDue\',this.value)"></label>' +
-      '<div class="row between"><span class="small muted">' + (days === null ? 'حدد الميعاد وهنفكرك كل سنة.' : days <= 0 ? 'الميعاد فات، حدّده للسنة الجديدة.' : 'باقي ' + days + ' يوم') + '</span>' +
+      '<div class="row between"><span class="small muted">' + (days === null ? 'حدد الميعاد وهنفكرك كل سنة.' : days <= 0 ? 'الميعاد فات، حدّده للسنة الجديدة.' : 'باقي ' + dayWord(days)) + '</span>' +
       '<button class="btn btn-sm" onclick="IB.zkPaid()">أخرجتها النهاردة</button></div>' +
       '</div>' +
       '<div class="note-box">الحاسبة دي تقديرية: بتجمع النقد والذهب والفضة والأسهم والبضاعة، وتخصم الديون، وتطلع 2.5% لو المال عدّى النصاب. راجع أهل العلم في الحالات الخاصة (أرض، شقق للإيجار، ديون مشكوك في تحصيلها).</div>';
