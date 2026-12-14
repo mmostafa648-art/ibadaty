@@ -1124,6 +1124,17 @@
       if (SCREENS[h] && h !== current) { current = h; render(); window.scrollTo(0, 0); }
     });
     setInterval(tick, 20000);
+    var nav = el('tabbar');
+    if (nav) {
+      nav.addEventListener('click', function (e) {
+        var t = e.target;
+        while (t && t !== nav && !(t.getAttribute && t.getAttribute('data-screen'))) t = t.parentNode;
+        if (t && t !== nav && t.getAttribute) {
+          var s = t.getAttribute('data-screen');
+          if (s && SCREENS[s]) { e.preventDefault(); route(s); }
+        }
+      });
+    }
     if ('serviceWorker' in navigator) {
       var hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
