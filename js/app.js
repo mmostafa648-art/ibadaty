@@ -60,6 +60,7 @@
         notify: false,
         theme: 'auto',
         prayerAlerts: { on: false, lead: 5 },
+        qiyamAlarm: { on: false, time: '' },
         adhkar: { on: false, morning: '05:30', evening: '16:45' },
         qiyamAudio: 'https://archive.org/download/brkt-qyam-alyl-alshnqity/brkt-qyam-alyl-alshnqity.mp3',
         qiyamSource: 'https://archive.org/details/brkt-qyam-alyl-alshnqity',
@@ -106,6 +107,7 @@
       base.settings.goals = Object.assign(defaults().settings.goals, (d.settings || {}).goals || {});
       base.settings.adhkar = Object.assign(defaults().settings.adhkar, (d.settings || {}).adhkar || {});
       base.settings.prayerAlerts = Object.assign(defaults().settings.prayerAlerts, (d.settings || {}).prayerAlerts || {});
+      base.settings.qiyamAlarm = Object.assign(defaults().settings.qiyamAlarm, (d.settings || {}).qiyamAlarm || {});
       base.tasbih.after = Object.assign(base.tasbih.after, (d.tasbih || {}).after || {});
       base.tasbih.free = Object.assign(base.tasbih.free, (d.tasbih || {}).free || {});
       base.zakat = Object.assign(base.zakat, d.zakat || {});
@@ -150,6 +152,7 @@
     return hm12(h, m);
   }
   function hm(date) { return hm12(date.getHours(), date.getMinutes()); }
+  function hm24(date) { return pad(date.getHours()) + ':' + pad(date.getMinutes()); }
   function atTime(dateStr, hhmm) {
     var p = String(hhmm).split(':');
     var d = fromYmd(dateStr);
@@ -477,6 +480,16 @@
       notify('وقت القيام', 'دخل الثلث الأخير من الليل، قوموا لربكم.');
       if (current === 'qiyam') render();
     }
+    var qa = state.settings.qiyamAlarm || {};
+    if (qa.on) {
+      var qw = currentQiyam();
+      var nk = 'qiyamalarm:' + ymd(qw.end);
+      var fireAt = qa.time ? atTime(ymd(now), qa.time) : qw.start;
+      if (now.getTime() >= fireAt.getTime() && now.getTime() < fireAt.getTime() + 15 * 60000 && !f[nk]) {
+        f[nk] = 1; save();
+        notify('قيام الليل', 'وقت التنبيه اللي ضبطته لصلاة القيام (' + hm(fireAt) + '). قوم ولو بركعتين.');
+      }
+    }
     var pa = state.settings.prayerAlerts || {};
     if (pa.on) {
       var leadMs = Math.max(1, Number(pa.lead) || 5) * 60000;
@@ -728,7 +741,16 @@
         }).join('') + '</div>';
     }).join('');
 
+    var now2 = new Date();
+    var wPts = rangePoints(weekStart(now2), now2);
+    var mPts = rangePoints(monthStart(now2), now2);
+
     return '' +
+      '<div class="score-strip">' +
+      '<div class="score-cell"><span class="sl">النهاردة</span><b class="sv">' + pts + '</b><span class="su">نقطة</span></div>' +
+      '<div class="score-cell"><span class="sl">الأسبوع</span><b class="sv">' + wPts + '</b><span class="su">نقطة</span></div>' +
+      '<div class="score-cell"><span class="sl">الشهر</span><b class="sv">' + mPts + '</b><span class="su">نقطة</span></div>' +
+      '</div>' +
       '<div class="card">' +
       '<div class="row between">' +
       '<div class="ring" style="--p:' + pct + '"><span>' + pts + '</span></div>' +
@@ -871,6 +893,13 @@
       '<div class="audio-src">المصدر: ' + esc(state.settings.qiyamSource) + '</div>' +
       '</div>' +
       '<div class="card"><div class="section-title" style="margin-top:0">فضل قيام الليل</div>' + verses + hadith + '</div>' +
+      (function () {
+        var qa2 = state.settings.qiyamAlarm || {};
+        if (!qa2.on || !qa2.time) return '';
+        var custom = atTime(ymd(now), qa2.time);
+        if (Math.abs(custom - q.start) < 120000) return '';
+        return '<div class="note-box">تنبيهك اليومي مضبوط على ' + hm(custom) + '، والثلث الأخير بيبدأ ' + hm(q.start) + '. الاتنين مستقلين: الشاشة بتعرض حساب الوقت، والتنبيه بيرن على اللي إنت حددته.</div>';
+      })() +
       '<div class="note-box">حساب بداية الثلث الأخير من المغرب للفجر. لو بتتبع قولًا فقهيًا مختلف في تحديد الثلث، خد بالك من الفرق (دقايق).</div>';
   };
 
@@ -1019,6 +1048,13 @@
       '<button class="btn btn-sm ' + (s.prayerAlerts.on ? 'btn-primary' : '') + '" onclick="IB.togglePrayerAlerts()">' + (s.prayerAlerts.on ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
       (s.prayerAlerts.on ? '<label class="field mt8"><span>الإشعار الأول قبل الأذان بـ (دقايق)</span>' +
         '<input type="number" inputmode="numeric" min="1" max="60" value="' + (Number(s.prayerAlerts.lead) || 5) + '" onchange="IB.setLead(this.value)"></label>' : '') +
+      '<div class="switch"><div><div style="font-weight:700">تنبيه القيام اليومي</div><div class="tiny muted">الافتراضي: بداية الثلث الأخير (' + hm(currentQiyam().start) + ').</div></div>' +
+      '<button class="btn btn-sm ' + (s.qiyamAlarm.on ? 'btn-primary' : '') + '" onclick="IB.toggleQiyamAlarm()">' + (s.qiyamAlarm.on ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
+      (s.qiyamAlarm.on ? '<div class="row mt8" style="gap:8px;align-items:flex-end">' +
+        '<label class="field" style="flex:1;margin:0"><span>ميعاد التنبيه</span>' +
+        '<input type="time" value="' + esc(s.qiyamAlarm.time || hm24(currentQiyam().start)) + '" onchange="IB.setQiyamTime(this.value)"></label>' +
+        '<button class="btn btn-sm" onclick="IB.resetQiyamTime()">وقت الثلث الأخير</button>' +
+        '</div>' : '') +
       '<div class="switch"><div><div style="font-weight:700">تنبيه أذكار الصباح والمساء</div><div class="tiny muted">تحدد المواعيد بنفسك.</div></div>' +
       '<button class="btn btn-sm ' + (s.adhkar.on ? 'btn-primary' : '') + '" onclick="IB.toggleAdhkar()">' + (s.adhkar.on ? 'مفعّل ✓' : 'فعّل') + '</button></div>' +
       '<div class="note-box mt8">التنبيهات دي محلية: بترن والتطبيق مفتوح أو في الخلفية القريبة. التطبيق المقفول مش بيرن على iOS — ده حد النظام، ومفيش ادعاء غير كده.</div>' +
@@ -1154,6 +1190,24 @@
     setGoal: function (k, v) { state.settings.goals[k] = Math.max(10, Number(v) || 0); save(); render(); },
     askNotify: askNotify,
     setTheme: function (t) { state.settings.theme = t; save(); applyTheme(); render(); },
+    toggleQiyamAlarm: function () {
+      state.settings.qiyamAlarm.on = !state.settings.qiyamAlarm.on;
+      save();
+      if (state.settings.qiyamAlarm.on) {
+        if ('Notification' in window && Notification.permission !== 'granted') askNotify();
+        checkAlerts();
+      }
+      render();
+    },
+    setQiyamTime: function (v) {
+      if (!v) return;
+      state.settings.qiyamAlarm.time = v;
+      save(); render(); toast('تم حفظ ميعاد التنبيه');
+    },
+    resetQiyamTime: function () {
+      state.settings.qiyamAlarm.time = '';
+      save(); render(); toast('رجع لوقت الثلث الأخير');
+    },
     togglePrayerAlerts: function () {
       state.settings.prayerAlerts.on = !state.settings.prayerAlerts.on;
       save();
